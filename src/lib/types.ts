@@ -511,6 +511,18 @@ export interface TrafficReport {
     };
 }
 
+/** Private automation counters kept separate from audience and conversions. */
+export interface AutomationReport {
+    start: string;
+    end: string;
+    trace_start: string;
+    trace_window_days: number;
+    trace_truncated: boolean;
+    detected_requests: number;
+    detected_incidents: number;
+    unattributed_exits: number;
+}
+
 export interface FunnelReport {
     start: string;
     end: string;

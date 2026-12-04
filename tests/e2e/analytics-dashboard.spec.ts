@@ -198,6 +198,7 @@ test('sin sesión staff el panel no muestra ninguna métrica', async ({ page }) 
     // "Visitantes únicos", un rótulo que no está en ninguna parte del código,
     // así que pasaba dijera lo que dijera la página.
     await expect(page.getByText('Sesiones')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Mostrar scrapers' })).toHaveCount(0);
 });
 
 /** El Card del KPI con ese rótulo. Los porcentajes se repiten por la página,
@@ -223,6 +224,63 @@ test('con sesión staff muestra los KPIs y sus variaciones', async ({ page }) =>
     await expect(kpi(page, 'Ficha → tienda')).toContainText('20%');
     await expect(kpi(page, 'Duración media')).toContainText('3m 15s');
     await expect(kpi(page, 'Clics a tienda')).toContainText('180');
+});
+
+test('oculta los scrapers por defecto y permite consultar sus solicitudes sin mezclarlas con los KPIs', async ({ page }) => {
+    await signInAsStaff(page);
+    await mockAnalytics(page);
+    const ranges: string[] = [];
+    await page.route(/\/api\/analytics\/automation\//, (route) => {
+        const days = new URL(route.request().url()).searchParams.get('days') ?? '';
+        ranges.push(days);
+        return route.fulfill({ json: {
+            start: '2026-07-29', end: TODAY, trace_start: '2026-07-29',
+            trace_window_days: 30, trace_truncated: days === '90',
+            detected_requests: days === '90' ? 700 : 123,
+            detected_incidents: 4, unattributed_exits: 75,
+        } });
+    });
+    await page.goto('/staff/analytics');
+    await expect(kpi(page, 'Sesiones')).toContainText('1.500');
+    await expect(kpi(page, 'Clics a tienda')).toContainText('180');
+    const panel = page.getByRole('region', { name: 'Tráfico de scrapers detectado' });
+    const show = page.getByRole('button', { name: 'Mostrar scrapers' });
+    await expect(show).toHaveAttribute('aria-expanded', 'false');
+    await expect(panel).toHaveCount(0);
+    expect(ranges).toEqual([]);
+
+    await show.click();
+    const hide = page.getByRole('button', { name: 'Ocultar scrapers' });
+    await expect(hide).toHaveAttribute('aria-expanded', 'true');
+    await expect(panel).toBeVisible();
+    await expect(panel).toContainText('Solicitudes detectadas');
+    await expect(panel).toContainText('123');
+    await expect(panel).toContainText('75');
+    expect(ranges).toContain('30');
+    await expect(kpi(page, 'Sesiones')).toContainText('1.500');
+    await expect(kpi(page, 'Clics a tienda')).toContainText('180');
+
+    await page.getByText('90 días', { exact: true }).click();
+    await expect(panel).toContainText('700');
+    await expect(panel).toContainText('su cobertura es parcial');
+    expect(ranges).toContain('90');
+
+    await hide.click();
+    await expect(panel).toHaveCount(0);
+    await expect(show).toHaveAttribute('aria-expanded', 'false');
+    await expect(kpi(page, 'Clics a tienda')).toContainText('180');
+});
+
+test('un error al consultar scrapers no afecta a la analítica principal', async ({ page }) => {
+    await signInAsStaff(page);
+    await mockAnalytics(page);
+    await page.route(/\/api\/analytics\/automation\//, (route) => route.fulfill({ status: 503, json: {} }));
+    await page.goto('/staff/analytics');
+    await page.getByRole('button', { name: 'Mostrar scrapers' }).click();
+    await expect(page.getByText('No se pudo consultar el tráfico automatizado.')).toBeVisible();
+    await expect(kpi(page, 'Sesiones')).toContainText('1.500');
+    await page.getByRole('button', { name: 'Ocultar scrapers' }).click();
+    await expect(page.getByText('No se pudo consultar el tráfico automatizado.')).toHaveCount(0);
 });
 
 test('los paneles de detalle se rellenan', async ({ page }) => {

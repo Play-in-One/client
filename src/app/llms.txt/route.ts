@@ -114,7 +114,8 @@ Consolas cubiertas: ${platformNames}.
 - [Preguntas frecuentes](${SITE_URL}/faq): cómo funciona PIO y de dónde salen los precios.
 - [Blog](${SITE_URL}/blog): noticias, ofertas y novedades del mundo gaming.
 - [Sobre nosotros](${SITE_URL}/about): qué es Play in One.
-- [Contacto](${SITE_URL}/contact).
+- [Contacto](${SITE_URL}/contact): dudas, sugerencias, incorporación de tiendas y consultas comerciales.
+- [API de precios de videojuegos en Chile](${SITE_URL}/contact#api): acceso comercial mediante cotización personalizada para integrar datos de videojuegos, plataformas, tiendas, ofertas y precios. El historial de precios depende del alcance del acuerdo.
 
 ## Juegos por consola
 ${platformLines || `- Catálogo completo en ${SITE_URL}/search`}

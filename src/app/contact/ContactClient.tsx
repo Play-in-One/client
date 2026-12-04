@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Container, Title, Box, Text, TextInput, Textarea, Button } from '@mantine/core';
+import { Title, Box, Text, TextInput, Textarea, Button } from '@mantine/core';
 import { submitContact, ApiError } from '@/lib/api';
 
 type Status = 'idle' | 'loading' | 'success' | 'error';
@@ -37,68 +37,76 @@ export default function ContactClient() {
     };
 
     return (
-        <Container size="sm" py="section">
-            <Title order={1} mb="xl" ta="center">Contacto</Title>
+        <Box
+            component="section"
+            id="formulario-contacto"
+            aria-labelledby="contact-form-title"
+            tabIndex={-1}
+            className="content-card"
+            p={{ base: 'md', sm: 'xl' }}
+            maw={640}
+            mx="auto"
+            style={{ scrollMarginTop: 'calc(var(--pio-navbar-h) + var(--mantine-spacing-md))' }}
+        >
+            <Title id="contact-form-title" order={2} mb="sm" ta="center">Escríbenos</Title>
+            <Text fz="md" c="dimmed" mb="xl" ta="center">
+                ¿Tienes dudas, sugerencias o quieres agregar tu tienda al comparador? Escríbenos.
+            </Text>
 
-            <Box className="content-card" p="xl">
-                <Text fz="md" c="dimmed" mb="xl" ta="center">
-                    ¿Tienes dudas, sugerencias o quieres agregar tu tienda al comparador? Escríbenos.
-                </Text>
+            <form onSubmit={handleSubmit}>
+                <TextInput
+                    label="Nombre"
+                    placeholder="Tu nombre o el de la empresa..."
+                    mb="md"
+                    required
+                    size="md"
+                    value={form.name}
+                    onChange={(e) => setForm({ ...form, name: e.currentTarget.value })}
+                />
+                <TextInput
+                    label="Correo electrónico"
+                    placeholder="tucorreo@empresa.com"
+                    type="email"
+                    mb="md"
+                    required
+                    size="md"
+                    value={form.email}
+                    onChange={(e) => setForm({ ...form, email: e.currentTarget.value })}
+                />
+                <Textarea
+                    label="Mensaje"
+                    description="Si te interesa la API, cuéntanos tu caso de uso, los datos que necesitas y el volumen aproximado de consultas."
+                    placeholder="¿En qué te podemos ayudar?"
+                    minRows={4}
+                    mb="xl"
+                    required
+                    size="md"
+                    value={form.message}
+                    onChange={(e) => setForm({ ...form, message: e.currentTarget.value })}
+                />
 
-                <form onSubmit={handleSubmit}>
-                    <TextInput
-                        label="Nombre"
-                        placeholder="Tu nombre o el de la empresa..."
-                        mb="md"
-                        required
-                        size="md"
-                        value={form.name}
-                        onChange={(e) => setForm({ ...form, name: e.currentTarget.value })}
-                    />
-                    <TextInput
-                        label="Correo electrónico"
-                        placeholder="tucorreo@empresa.com"
-                        type="email"
-                        mb="md"
-                        required
-                        size="md"
-                        value={form.email}
-                        onChange={(e) => setForm({ ...form, email: e.currentTarget.value })}
-                    />
-                    <Textarea
-                        label="Mensaje"
-                        placeholder="¿En qué te podemos ayudar?"
-                        minRows={4}
-                        mb="xl"
-                        required
-                        size="md"
-                        value={form.message}
-                        onChange={(e) => setForm({ ...form, message: e.currentTarget.value })}
-                    />
+                {status === 'success' && (
+                    <Text role="status" c="success" mb="md" ta="center">
+                        Mensaje enviado. ¡Gracias por escribirnos!
+                    </Text>
+                )}
+                {status === 'error' && (
+                    <Text role="alert" c="danger" mb="md" ta="center">
+                        {errorMessage}
+                    </Text>
+                )}
 
-                    {status === 'success' && (
-                        <Text c="success" mb="md" ta="center">
-                            Mensaje enviado. ¡Gracias por escribirnos!
-                        </Text>
-                    )}
-                    {status === 'error' && (
-                        <Text c="danger" mb="md" ta="center">
-                            {errorMessage}
-                        </Text>
-                    )}
-
-                    <Button
-                        type="submit"
-                        size="lg"
-                        color="primaryRed"
-                        fullWidth
-                        loading={status === 'loading'}
-                        disabled={status === 'loading'}
-                    >
-                        Enviar mensaje
-                    </Button>
-                </form>
-            </Box>
-        </Container>
+                <Button
+                    type="submit"
+                    size="lg"
+                    color="primaryRed"
+                    fullWidth
+                    loading={status === 'loading'}
+                    disabled={status === 'loading'}
+                >
+                    Enviar mensaje
+                </Button>
+            </form>
+        </Box>
     );
 }

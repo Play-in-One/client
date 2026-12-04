@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import { Container, Title, Text, Box, Card } from '@mantine/core';
+import Link from 'next/link';
+import { Anchor, Container, Title, Text, Box, Card } from '@mantine/core';
 import { buildMetadata } from '@/lib/seo';
 
 export const metadata: Metadata = buildMetadata({
@@ -22,6 +23,9 @@ export default function AboutPage() {
                 <Text fz="lg" mb="md">
                     Por eso, creamos un comparador actualizado a diario que te permite encontrar rápidamente dónde está más barato el juego que buscas.
                     Además, recopilamos los datos y ofertas diarias para que no te pierdas de nada.
+                </Text>
+                <Text fz="lg" mb="md">
+                    ¿Quieres integrar nuestros datos en tu propio proyecto? Conoce nuestra <Anchor component={Link} href="/contact#api">API de precios de videojuegos en Chile</Anchor> y solicita acceso comercial.
                 </Text>
                 <Text fz="lg">
                     ¡Gracias por usar Play in One! Esperamos que esta herramienta te ayude a ahorrar aunque sea un poco y a disfrutar de más y mejores juegos.

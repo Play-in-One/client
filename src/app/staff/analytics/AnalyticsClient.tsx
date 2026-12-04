@@ -8,6 +8,7 @@ import {
     Anchor,
     Badge,
     Box,
+    Button,
     Card,
     Center,
     Container,
@@ -20,7 +21,7 @@ import {
     Text,
     Title,
 } from '@mantine/core';
-import { IconAlertTriangle, IconArrowDownRight, IconArrowUpRight, IconMinus } from '@tabler/icons-react';
+import { IconAlertTriangle, IconArrowDownRight, IconArrowUpRight, IconEye, IconEyeOff, IconMinus } from '@tabler/icons-react';
 
 import {
     getAnalyticsFunnel,
@@ -45,6 +46,7 @@ import type { SellerIconInfo } from './charts';
 import { RetentionLegend, RetentionMatrix } from './RetentionMatrix';
 import { PerformancePanel } from './PerformancePanel';
 import { SourcesPanel } from './SourcesPanel';
+import { ScraperTrafficPanel } from './ScraperTrafficPanel';
 
 // Recharts pesa: se carga aparte y solo en el cliente, igual que en el detalle
 // de juego. El dashboard es interno y no necesita renderizarse en el servidor.
@@ -132,6 +134,7 @@ interface Reports {
 export function AnalyticsClient() {
     const { isAdmin } = useAdmin();
     const [days, setDays] = useState('30');
+    const [showScrapers, setShowScrapers] = useState(false);
     const [reports, setReports] = useState<Reports | null>(null);
     const [sellerIcons, setSellerIcons] = useState<Record<number, SellerIconInfo>>({});
     const fetchedSellerIds = useRef<Set<number>>(new Set());
@@ -217,8 +220,25 @@ export function AnalyticsClient() {
                         {reports ? `${reports.summary.start} → ${reports.summary.end}` : 'Cargando…'}
                     </Text>
                 </Box>
-                <SegmentedControl data={RANGES} value={days} onChange={setDays} size="sm" />
+                <Group gap="sm">
+                    <Button
+                        variant="light"
+                        size="sm"
+                        leftSection={showScrapers ? <IconEyeOff size={16} /> : <IconEye size={16} />}
+                        aria-expanded={showScrapers}
+                        aria-controls={showScrapers ? 'scraper-traffic-panel' : undefined}
+                        onClick={() => setShowScrapers((value) => !value)}
+                    >
+                        {showScrapers ? 'Ocultar scrapers' : 'Mostrar scrapers'}
+                    </Button>
+                    <SegmentedControl data={RANGES} value={days} onChange={setDays} size="sm" />
+                </Group>
             </Group>
+            <Text fz="xs" c="dimmed" mb="md">
+                Las métricas excluyen los bots reconocidos y las salidas a tiendas sin origen. Los registros de scrapers están {showScrapers ? 'visibles por separado' : 'ocultos'}.
+            </Text>
+
+            {showScrapers && <ScraperTrafficPanel days={Number(days)} />}
 
             {error && <Alert color="danger" mb="lg">{error}</Alert>}
 

@@ -2,7 +2,7 @@ import { publicBrowserGet } from './sharedGet';
 import type {
     Game, Genre, Saga, SagaDetail, Seller, Platform, PaginatedResponse, Post, PostPayload, Contact, GameFacets,
     Product, PriceHistory, MinPriceHistory, ProductPreview, ProductPreviewFilters,
-    AnalyticsSummary, TrafficReport, FunnelReport, SearchReport, RetentionReport, ActivityReport,
+    AnalyticsSummary, TrafficReport, AutomationReport, FunnelReport, SearchReport, RetentionReport, ActivityReport,
     SourcesReport,
     PerformanceReport, CatalogFilterPerformanceReport, SlowestReport, GameClickStats, Stats,
     DealsResponse,
@@ -871,6 +871,10 @@ export async function getAnalyticsSummary(days = 30) {
 
 export async function getAnalyticsTraffic(days = 30) {
     return fetcher<TrafficReport>(`/analytics/traffic/?days=${days}`, { admin: true });
+}
+
+export async function getAnalyticsAutomation(days = 30, signal?: AbortSignal) {
+    return fetcher<AutomationReport>(`/analytics/automation/?days=${days}`, { admin: true, cache: 'no-store', signal });
 }
 
 export async function getAnalyticsFunnel(days = 30, top = 10) {
