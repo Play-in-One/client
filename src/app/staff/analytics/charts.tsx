@@ -4,11 +4,11 @@ import { useState } from 'react';
 import { useComputedColorScheme } from '@mantine/core';
 import {
     Area,
-    AreaChart,
     Bar,
     BarChart,
     CartesianGrid,
     Cell,
+    ComposedChart,
     Legend,
     Line,
     LineChart,
@@ -102,7 +102,11 @@ export function VisitorsChart({ series }: { series: DailyTraffic[] }) {
     const axis = useAxisColor();
     return (
         <ResponsiveContainer width="100%" height={280}>
-            <AreaChart data={series} margin={{ top: 8, right: 8, bottom: 0, left: -18 }}>
+            {/* ComposedChart y no AreaChart: un AreaChart ignora en silencio los
+                `<Line>` hijos, así que Identificados, Nuevos, Recurrentes y
+                Solicitudes nunca se dibujaron, y con ellos el único trazo que
+                cambia con «Mostrar/Ocultar scrapers». */}
+            <ComposedChart data={series} margin={{ top: 8, right: 8, bottom: 0, left: -18 }}>
                 <defs>
                     <linearGradient id="sessionsFill" x1="0" y1="0" x2="0" y2="1">
                         <stop offset="0%" stopColor={COLORS.sessions} stopOpacity={0.35} />
@@ -123,7 +127,7 @@ export function VisitorsChart({ series }: { series: DailyTraffic[] }) {
                 <Line yAxisId="audience" type="monotone" dataKey="visitors_new" name="Nuevos" stroke={COLORS.fresh} strokeWidth={2} dot={false} />
                 <Line yAxisId="audience" type="monotone" dataKey="visitors_returning" name="Recurrentes" stroke={COLORS.returning} strokeWidth={2} dot={false} />
                 <Line yAxisId="requests" type="monotone" dataKey="events" name="Solicitudes (eje derecho)" stroke={COLORS.clicks} strokeWidth={2} dot={false} />
-            </AreaChart>
+            </ComposedChart>
         </ResponsiveContainer>
     );
 }

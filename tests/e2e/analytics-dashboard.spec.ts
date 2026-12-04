@@ -268,6 +268,10 @@ test('el filtro de scrapers cambia las solicitudes y las salidas de los KPIs y g
     // botón parecía no hacer nada.
     await expect(kpi(page, 'Solicitudes registradas')).toContainText('75 de posible scraping excluidas');
     await expect(page.getByText('Filtro activo: 75 salidas a tienda de posible scraping', { exact: false })).toBeVisible();
+    // La serie de solicitudes es la que cambia con el filtro. Dentro de un
+    // AreaChart, Recharts no dibujaba ningún <Line> y la leyenda solo decía
+    // «Sesiones», así que el gráfico se veía igual en los dos modos.
+    await expect(page.locator('.recharts-legend-item', { hasText: 'Solicitudes (eje derecho)' })).toBeVisible();
     const show = page.getByRole('button', { name: 'Mostrar scrapers' });
     await expect(show).toHaveAttribute('aria-pressed', 'false');
 
