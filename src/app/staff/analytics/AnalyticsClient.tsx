@@ -238,8 +238,10 @@ export function AnalyticsClient() {
             </Group>
             <Text fz="xs" c="dimmed" mb="md">
                 {showScrapers
-                    ? 'Las solicitudes clasificadas como posible scraping están incluidas en las cifras de eventos y salidas; no equivalen a sesiones humanas.'
-                    : 'Filtro activo: solicitudes clasificadas como posible scraping excluidas de las cifras de analítica.'}
+                    ? 'Las salidas a tienda clasificadas como posible scraping (sin origen o sin navegación previa en su sesión) están incluidas en las cifras de eventos y salidas; no equivalen a sesiones humanas.'
+                    : current
+                        ? `Filtro activo: ${(current.excluded_scraper_events ?? 0).toLocaleString('es-CL')} salidas a tienda de posible scraping (sin origen o sin navegación previa en su sesión) excluidas de las cifras.`
+                        : 'Filtro activo: salidas a tienda de posible scraping (sin origen o sin navegación previa en su sesión) excluidas de las cifras.'}
             </Text>
 
             {showScrapers && current && (current.scraper_details_missing > 0 || (previous?.scraper_details_missing ?? 0) > 0) && (
@@ -292,7 +294,9 @@ export function AnalyticsClient() {
                             label="Solicitudes registradas"
                             value={(current.events ?? 0).toLocaleString('es-CL')}
                             delta={change(current.events ?? 0, previous.events ?? 0)}
-                            hint={showScrapers ? `${(current.included_scraper_events ?? 0).toLocaleString('es-CL')} de posible scraping incluidas` : 'Sin solicitudes clasificadas como scraping'}
+                            hint={showScrapers
+                                ? `${(current.included_scraper_events ?? 0).toLocaleString('es-CL')} de posible scraping incluidas`
+                                : `${(current.excluded_scraper_events ?? 0).toLocaleString('es-CL')} de posible scraping excluidas`}
                         />
                         <Kpi
                             label="Sesiones"

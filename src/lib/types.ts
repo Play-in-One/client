@@ -475,6 +475,8 @@ export interface AnalyticsPeriod {
     events: number;
     included_scraper_events: number;
     scraper_details_missing: number;
+    /** Salidas automatizadas que el filtro dejó fuera; 0 con los scrapers incluidos. */
+    excluded_scraper_events?: number;
     bounces: number;
     bounce_rate: number;
     avg_visit_seconds: number;

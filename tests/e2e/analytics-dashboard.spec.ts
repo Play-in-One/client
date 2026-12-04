@@ -23,7 +23,7 @@ const SUMMARY = {
     known_coverage: 62.5,
     current: {
         sessions: 1500, visitors_known: 900, visitors_new: 400, visits: 1800,
-        page_views: 5200, events: 7000, included_scraper_events: 0, scraper_details_missing: 0,
+        page_views: 5200, events: 7000, included_scraper_events: 0, scraper_details_missing: 0, excluded_scraper_events: 75,
         bounces: 500, bounce_rate: 27.8, avg_visit_seconds: 195,
         game_views: 900, offer_clicks: 180, searches: 640, view_to_offer_rate: 20,
     },
@@ -243,7 +243,7 @@ test('el filtro de scrapers cambia las solicitudes y las salidas de los KPIs y g
         if (params.get('include_scrapers') !== '1') return route.fulfill({ json: SUMMARY });
         const extra = params.get('days') === '90' ? 700 : 75;
         return route.fulfill({ json: { ...SUMMARY, current: {
-            ...SUMMARY.current, events: 7000 + extra, included_scraper_events: extra,
+            ...SUMMARY.current, events: 7000 + extra, included_scraper_events: extra, excluded_scraper_events: 0,
             scraper_details_missing: params.get('days') === '90' ? 10 : 0,
             offer_clicks: 250, view_to_offer_rate: 27.8,
         } } });
@@ -264,6 +264,10 @@ test('el filtro de scrapers cambia las solicitudes y las salidas de los KPIs y g
     await expect(kpi(page, 'Solicitudes registradas')).toContainText('7.000');
     await expect(kpi(page, 'Sesiones')).toContainText('1.500');
     await expect(kpi(page, 'Clics a tienda')).toContainText('180');
+    // Con el filtro activo el panel dice cuánto dejó fuera: sin la cifra, el
+    // botón parecía no hacer nada.
+    await expect(kpi(page, 'Solicitudes registradas')).toContainText('75 de posible scraping excluidas');
+    await expect(page.getByText('Filtro activo: 75 salidas a tienda de posible scraping', { exact: false })).toBeVisible();
     const show = page.getByRole('button', { name: 'Mostrar scrapers' });
     await expect(show).toHaveAttribute('aria-pressed', 'false');
 
