@@ -859,6 +859,12 @@ export function SourcesPanel({ report }: { report: SourcesReport }) {
                 Las sesiones son estimadas por identificador y día. Una sesión puede hacer varios clics;
                 la conversión cuenta las sesiones que salen a una tienda.
             </Text>
+            {report.automation && (
+                <Text fz="sm" c="dimmed">
+                    {report.automation.total.toLocaleString('es-CL')} solicitudes sin origen están incluidas en las cifras generales;
+                    no se asignan a canales, campañas ni sesiones humanas.
+                </Text>
+            )}
             {report.totals.funnel_complete !== true && (
                 <Alert color="gray" variant="light">
                     El embudo no está disponible para todo el periodo.

@@ -2,7 +2,7 @@ import { publicBrowserGet } from './sharedGet';
 import type {
     Game, Genre, Saga, SagaDetail, Seller, Platform, PaginatedResponse, Post, PostPayload, Contact, GameFacets,
     Product, PriceHistory, MinPriceHistory, ProductPreview, ProductPreviewFilters,
-    AnalyticsSummary, TrafficReport, AutomationReport, FunnelReport, SearchReport, RetentionReport, ActivityReport,
+    AnalyticsSummary, TrafficReport, FunnelReport, SearchReport, RetentionReport, ActivityReport,
     SourcesReport,
     PerformanceReport, CatalogFilterPerformanceReport, SlowestReport, GameClickStats, Stats,
     DealsResponse,
@@ -865,36 +865,32 @@ export async function mergeGames(targetId: number, sourceIds: number[]) {
    Todas pasan `admin: true` para que fetcher adjunte el token también en GET:
    los endpoints exigen is_staff y sin él responden 403. */
 
-export async function getAnalyticsSummary(days = 30) {
-    return fetcher<AnalyticsSummary>(`/analytics/summary/?days=${days}`, { admin: true });
+export async function getAnalyticsSummary(days = 30, includeScrapers = false, signal?: AbortSignal) {
+    return fetcher<AnalyticsSummary>(`/analytics/summary/?days=${days}&include_scrapers=${Number(includeScrapers)}`, { admin: true, signal });
 }
 
-export async function getAnalyticsTraffic(days = 30) {
-    return fetcher<TrafficReport>(`/analytics/traffic/?days=${days}`, { admin: true });
+export async function getAnalyticsTraffic(days = 30, includeScrapers = false, signal?: AbortSignal) {
+    return fetcher<TrafficReport>(`/analytics/traffic/?days=${days}&include_scrapers=${Number(includeScrapers)}`, { admin: true, signal });
 }
 
-export async function getAnalyticsAutomation(days = 30, signal?: AbortSignal) {
-    return fetcher<AutomationReport>(`/analytics/automation/?days=${days}`, { admin: true, cache: 'no-store', signal });
-}
-
-export async function getAnalyticsFunnel(days = 30, top = 10) {
-    return fetcher<FunnelReport>(`/analytics/funnel/?days=${days}&top=${top}`, { admin: true });
+export async function getAnalyticsFunnel(days = 30, top = 10, includeScrapers = false, signal?: AbortSignal) {
+    return fetcher<FunnelReport>(`/analytics/funnel/?days=${days}&top=${top}&include_scrapers=${Number(includeScrapers)}`, { admin: true, signal });
 }
 
 export async function getGameClickStats(gameId: number) {
     return fetcher<GameClickStats>(`/analytics/games/${gameId}/clicks/`, { admin: true });
 }
 
-export async function getAnalyticsSearch(days = 30, top = 20) {
-    return fetcher<SearchReport>(`/analytics/search/?days=${days}&top=${top}`, { admin: true });
+export async function getAnalyticsSearch(days = 30, top = 20, signal?: AbortSignal) {
+    return fetcher<SearchReport>(`/analytics/search/?days=${days}&top=${top}`, { admin: true, signal });
 }
 
-export async function getAnalyticsSources(days = 30, top = 20) {
-    return fetcher<SourcesReport>(`/analytics/sources/?days=${days}&top=${top}`, { admin: true });
+export async function getAnalyticsSources(days = 30, top = 20, includeScrapers = false, signal?: AbortSignal) {
+    return fetcher<SourcesReport>(`/analytics/sources/?days=${days}&top=${top}&include_scrapers=${Number(includeScrapers)}`, { admin: true, signal });
 }
 
-export async function getAnalyticsRetention(weeks = 12) {
-    return fetcher<RetentionReport>(`/analytics/retention/?weeks=${weeks}`, { admin: true });
+export async function getAnalyticsRetention(weeks = 12, signal?: AbortSignal) {
+    return fetcher<RetentionReport>(`/analytics/retention/?weeks=${weeks}`, { admin: true, signal });
 }
 
 export async function getAnalyticsActivity(days = 30) {

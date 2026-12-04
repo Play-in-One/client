@@ -472,6 +472,9 @@ export interface AnalyticsPeriod {
     visitors_new: number;
     visits: number;
     page_views: number;
+    events: number;
+    included_scraper_events: number;
+    scraper_details_missing: number;
     bounces: number;
     bounce_rate: number;
     avg_visit_seconds: number;
@@ -507,20 +510,9 @@ export interface TrafficReport {
         visitors_new: number;
         visits: number;
         page_views: number;
+        events: number;
         avg_visit_seconds: number;
     };
-}
-
-/** Private automation counters kept separate from audience and conversions. */
-export interface AutomationReport {
-    start: string;
-    end: string;
-    trace_start: string;
-    trace_window_days: number;
-    trace_truncated: boolean;
-    detected_requests: number;
-    detected_incidents: number;
-    unattributed_exits: number;
 }
 
 export interface FunnelReport {
@@ -595,6 +587,12 @@ export interface SourcesReport {
     top_sources: SourceStat[];
     campaigns: CampaignStat[];
     series: { date: string; channel: TrafficChannel; sessions: number }[];
+    automation?: {
+        total: number;
+        offer_clicks: number;
+        store_clicks: number;
+        missing_detail: number;
+    } | null;
 }
 
 export interface SearchReport {

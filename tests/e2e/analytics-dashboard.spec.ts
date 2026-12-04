@@ -23,12 +23,14 @@ const SUMMARY = {
     known_coverage: 62.5,
     current: {
         sessions: 1500, visitors_known: 900, visitors_new: 400, visits: 1800,
-        page_views: 5200, bounces: 500, bounce_rate: 27.8, avg_visit_seconds: 195,
+        page_views: 5200, events: 7000, included_scraper_events: 0, scraper_details_missing: 0,
+        bounces: 500, bounce_rate: 27.8, avg_visit_seconds: 195,
         game_views: 900, offer_clicks: 180, searches: 640, view_to_offer_rate: 20,
     },
     previous: {
         sessions: 1000, visitors_known: 600, visitors_new: 300, visits: 1200,
-        page_views: 3900, bounces: 400, bounce_rate: 33.3, avg_visit_seconds: 150,
+        page_views: 3900, events: 5000, included_scraper_events: 0, scraper_details_missing: 0,
+        bounces: 400, bounce_rate: 33.3, avg_visit_seconds: 150,
         game_views: 700, offer_clicks: 100, searches: 500, view_to_offer_rate: 14.3,
     },
 };
@@ -40,7 +42,7 @@ const TRAFFIC = {
         visits: 140, page_views: 420, events: 700, bounces: 40, bounce_rate: 28.6,
         avg_visit_seconds: 190, desktop_visits: 90, mobile_visits: 45, tablet_visits: 5,
     }],
-    totals: { sessions: 1500, visitors_new: 400, visits: 1800, page_views: 5200, avg_visit_seconds: 195 },
+    totals: { sessions: 1500, visitors_new: 400, visits: 1800, page_views: 5200, events: 7000, avg_visit_seconds: 195 },
 };
 
 const FUNNEL = {
@@ -226,61 +228,82 @@ test('con sesión staff muestra los KPIs y sus variaciones', async ({ page }) =>
     await expect(kpi(page, 'Clics a tienda')).toContainText('180');
 });
 
-test('oculta los scrapers por defecto y permite consultar sus solicitudes sin mezclarlas con los KPIs', async ({ page }) => {
+test('el filtro de scrapers cambia las solicitudes y las salidas de los KPIs y gráficos', async ({ page }) => {
     await signInAsStaff(page);
     await mockAnalytics(page);
-    const ranges: string[] = [];
-    await page.route(/\/api\/analytics\/automation\//, (route) => {
-        const days = new URL(route.request().url()).searchParams.get('days') ?? '';
-        ranges.push(days);
-        return route.fulfill({ json: {
-            start: '2026-07-29', end: TODAY, trace_start: '2026-07-29',
-            trace_window_days: 30, trace_truncated: days === '90',
-            detected_requests: days === '90' ? 700 : 123,
-            detected_incidents: 4, unattributed_exits: 75,
-        } });
+    const requests: string[] = [];
+    page.on('request', request => {
+        const url = new URL(request.url());
+        if (/\/api\/analytics\/(summary|traffic|funnel|sources)\/$/.test(url.pathname)) {
+            requests.push(`${url.pathname}:${url.searchParams.get('days')}:${url.searchParams.get('include_scrapers')}`);
+        }
+    });
+    await page.route(/\/api\/analytics\/summary\//, (route) => {
+        const params = new URL(route.request().url()).searchParams;
+        if (params.get('include_scrapers') !== '1') return route.fulfill({ json: SUMMARY });
+        const extra = params.get('days') === '90' ? 700 : 75;
+        return route.fulfill({ json: { ...SUMMARY, current: {
+            ...SUMMARY.current, events: 7000 + extra, included_scraper_events: extra,
+            scraper_details_missing: params.get('days') === '90' ? 10 : 0,
+            offer_clicks: 250, view_to_offer_rate: 27.8,
+        } } });
+    });
+    await page.route(/\/api\/analytics\/traffic\//, (route) => {
+        const included = new URL(route.request().url()).searchParams.get('include_scrapers') === '1';
+        return route.fulfill({ json: included ? { ...TRAFFIC, series: TRAFFIC.series.map(row => ({ ...row, events: row.events + 75 })) } : TRAFFIC });
+    });
+    await page.route(/\/api\/analytics\/funnel\//, (route) => {
+        const included = new URL(route.request().url()).searchParams.get('include_scrapers') === '1';
+        return route.fulfill({ json: included ? { ...FUNNEL,
+            top_games: [{ ...FUNNEL.top_games[0], offer_clicks: 160 }],
+            series: FUNNEL.series.map(row => ({ ...row, offer_clicks: row.offer_clicks + 70 })),
+            totals: { ...FUNNEL.totals, offer_clicks: 250 },
+        } : FUNNEL });
     });
     await page.goto('/staff/analytics');
+    await expect(kpi(page, 'Solicitudes registradas')).toContainText('7.000');
     await expect(kpi(page, 'Sesiones')).toContainText('1.500');
     await expect(kpi(page, 'Clics a tienda')).toContainText('180');
-    const panel = page.getByRole('region', { name: 'Tráfico de scrapers detectado' });
     const show = page.getByRole('button', { name: 'Mostrar scrapers' });
-    await expect(show).toHaveAttribute('aria-expanded', 'false');
-    await expect(panel).toHaveCount(0);
-    expect(ranges).toEqual([]);
+    await expect(show).toHaveAttribute('aria-pressed', 'false');
 
     await show.click();
     const hide = page.getByRole('button', { name: 'Ocultar scrapers' });
-    await expect(hide).toHaveAttribute('aria-expanded', 'true');
-    await expect(panel).toBeVisible();
-    await expect(panel).toContainText('Solicitudes detectadas');
-    await expect(panel).toContainText('123');
-    await expect(panel).toContainText('75');
-    expect(ranges).toContain('30');
+    await expect(hide).toHaveAttribute('aria-pressed', 'true');
+    await expect(kpi(page, 'Solicitudes registradas')).toContainText('7.075');
+    await expect(kpi(page, 'Solicitudes registradas')).toContainText('75 de posible scraping incluidas');
     await expect(kpi(page, 'Sesiones')).toContainText('1.500');
-    await expect(kpi(page, 'Clics a tienda')).toContainText('180');
+    await expect(kpi(page, 'Clics a tienda')).toContainText('250');
+    await expect(page.getByRole('row').filter({ hasText: 'Hollow Knight' })).toContainText('160');
+    for (const endpoint of ['summary', 'traffic', 'funnel', 'sources']) {
+        expect(requests).toContain(`/api/analytics/${endpoint}/:30:1`);
+    }
 
     await page.getByText('90 días', { exact: true }).click();
-    await expect(panel).toContainText('700');
-    await expect(panel).toContainText('su cobertura es parcial');
-    expect(ranges).toContain('90');
+    await expect(kpi(page, 'Solicitudes registradas')).toContainText('7.700');
+    await expect(page.getByText('Se incluyen los totales históricos disponibles', { exact: false })).toBeVisible();
 
     await hide.click();
-    await expect(panel).toHaveCount(0);
-    await expect(show).toHaveAttribute('aria-expanded', 'false');
+    await expect(show).toHaveAttribute('aria-pressed', 'false');
+    await expect(kpi(page, 'Solicitudes registradas')).toContainText('7.000');
     await expect(kpi(page, 'Clics a tienda')).toContainText('180');
+    await expect(page.getByRole('row').filter({ hasText: 'Hollow Knight' })).toContainText('90');
 });
 
-test('un error al consultar scrapers no afecta a la analítica principal', async ({ page }) => {
+test('un fallo al cambiar el filtro no presenta cifras del modo anterior como si fueran nuevas', async ({ page }) => {
     await signInAsStaff(page);
     await mockAnalytics(page);
-    await page.route(/\/api\/analytics\/automation\//, (route) => route.fulfill({ status: 503, json: {} }));
+    await page.route(/\/api\/analytics\/summary\//, (route) => {
+        const included = new URL(route.request().url()).searchParams.get('include_scrapers') === '1';
+        return included ? route.fulfill({ status: 503, json: {} }) : route.fulfill({ json: SUMMARY });
+    });
     await page.goto('/staff/analytics');
+    await expect(kpi(page, 'Solicitudes registradas')).toContainText('7.000');
     await page.getByRole('button', { name: 'Mostrar scrapers' }).click();
-    await expect(page.getByText('No se pudo consultar el tráfico automatizado.')).toBeVisible();
-    await expect(kpi(page, 'Sesiones')).toContainText('1.500');
+    await expect(page.getByText('No se pudieron cargar las métricas.', { exact: false })).toBeVisible();
+    await expect(kpi(page, 'Solicitudes registradas')).toHaveCount(0);
     await page.getByRole('button', { name: 'Ocultar scrapers' }).click();
-    await expect(page.getByText('No se pudo consultar el tráfico automatizado.')).toHaveCount(0);
+    await expect(kpi(page, 'Solicitudes registradas')).toContainText('7.000');
 });
 
 test('los paneles de detalle se rellenan', async ({ page }) => {

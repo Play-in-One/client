@@ -111,16 +111,18 @@ export function VisitorsChart({ series }: { series: DailyTraffic[] }) {
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke={axis} opacity={0.15} />
                 <XAxis dataKey="date" tickFormatter={shortDate} stroke={axis} fontSize={11} />
-                <YAxis stroke={axis} fontSize={11} allowDecimals={false} />
+                <YAxis yAxisId="audience" stroke={axis} fontSize={11} allowDecimals={false} />
+                <YAxis yAxisId="requests" orientation="right" stroke={axis} fontSize={11} allowDecimals={false} />
                 <Tooltip contentStyle={TOOLTIP_STYLE} labelStyle={TOOLTIP_LABEL_STYLE} labelFormatter={shortDate} />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
                 <Area
-                    type="monotone" dataKey="sessions" name="Sesiones"
+                    yAxisId="audience" type="monotone" dataKey="sessions" name="Sesiones"
                     stroke={COLORS.sessions} fill="url(#sessionsFill)" strokeWidth={2}
                 />
-                <Line type="monotone" dataKey="visitors_known" name="Identificados" stroke={COLORS.known} strokeWidth={2} dot={false} strokeDasharray="4 3" />
-                <Line type="monotone" dataKey="visitors_new" name="Nuevos" stroke={COLORS.fresh} strokeWidth={2} dot={false} />
-                <Line type="monotone" dataKey="visitors_returning" name="Recurrentes" stroke={COLORS.returning} strokeWidth={2} dot={false} />
+                <Line yAxisId="audience" type="monotone" dataKey="visitors_known" name="Identificados" stroke={COLORS.known} strokeWidth={2} dot={false} strokeDasharray="4 3" />
+                <Line yAxisId="audience" type="monotone" dataKey="visitors_new" name="Nuevos" stroke={COLORS.fresh} strokeWidth={2} dot={false} />
+                <Line yAxisId="audience" type="monotone" dataKey="visitors_returning" name="Recurrentes" stroke={COLORS.returning} strokeWidth={2} dot={false} />
+                <Line yAxisId="requests" type="monotone" dataKey="events" name="Solicitudes (eje derecho)" stroke={COLORS.clicks} strokeWidth={2} dot={false} />
             </AreaChart>
         </ResponsiveContainer>
     );

@@ -46,7 +46,6 @@ import type { SellerIconInfo } from './charts';
 import { RetentionLegend, RetentionMatrix } from './RetentionMatrix';
 import { PerformancePanel } from './PerformancePanel';
 import { SourcesPanel } from './SourcesPanel';
-import { ScraperTrafficPanel } from './ScraperTrafficPanel';
 
 // Recharts pesa: se carga aparte y solo en el cliente, igual que en el detalle
 // de juego. El dashboard es interno y no necesita renderizarse en el servidor.
@@ -135,35 +134,39 @@ export function AnalyticsClient() {
     const { isAdmin } = useAdmin();
     const [days, setDays] = useState('30');
     const [showScrapers, setShowScrapers] = useState(false);
-    const [reports, setReports] = useState<Reports | null>(null);
+    const [loaded, setLoaded] = useState<{ range: number; includeScrapers: boolean; reports: Reports } | null>(null);
+    const reports = loaded?.range === Number(days) && loaded.includeScrapers === showScrapers ? loaded.reports : null;
     const [sellerIcons, setSellerIcons] = useState<Record<number, SellerIconInfo>>({});
     const fetchedSellerIds = useRef<Set<number>>(new Set());
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
-    const load = useCallback(async (range: number) => {
+    const load = useCallback(async (range: number, includeScrapers: boolean, signal: AbortSignal) => {
         setLoading(true);
         setError(null);
         try {
             const [summary, traffic, funnel, search, retention, sources] = await Promise.all([
-                getAnalyticsSummary(range),
-                getAnalyticsTraffic(range),
-                getAnalyticsFunnel(range),
-                getAnalyticsSearch(range, 10),
-                getAnalyticsRetention(12),
-                getAnalyticsSources(range, 100),
+                getAnalyticsSummary(range, includeScrapers, signal),
+                getAnalyticsTraffic(range, includeScrapers, signal),
+                getAnalyticsFunnel(range, 10, includeScrapers, signal),
+                getAnalyticsSearch(range, 10, signal),
+                getAnalyticsRetention(12, signal),
+                getAnalyticsSources(range, 100, includeScrapers, signal),
             ]);
-            setReports({ summary, traffic, funnel, search, retention, sources });
+            if (!signal.aborted) setLoaded({ range, includeScrapers, reports: { summary, traffic, funnel, search, retention, sources } });
         } catch {
-            setError('No se pudieron cargar las métricas. Revisa que la sesión siga activa.');
+            if (!signal.aborted) setError('No se pudieron cargar las métricas. Revisa que la sesión siga activa.');
         } finally {
-            setLoading(false);
+            if (!signal.aborted) setLoading(false);
         }
     }, []);
 
     useEffect(() => {
-        if (isAdmin) load(Number(days));
-    }, [isAdmin, days, load]);
+        if (!isAdmin) return;
+        const controller = new AbortController();
+        load(Number(days), showScrapers, controller.signal);
+        return () => controller.abort();
+    }, [isAdmin, days, showScrapers, load]);
 
     useEffect(() => {
         if (!reports) return;
@@ -225,8 +228,7 @@ export function AnalyticsClient() {
                         variant="light"
                         size="sm"
                         leftSection={showScrapers ? <IconEyeOff size={16} /> : <IconEye size={16} />}
-                        aria-expanded={showScrapers}
-                        aria-controls={showScrapers ? 'scraper-traffic-panel' : undefined}
+                        aria-pressed={showScrapers}
                         onClick={() => setShowScrapers((value) => !value)}
                     >
                         {showScrapers ? 'Ocultar scrapers' : 'Mostrar scrapers'}
@@ -235,10 +237,16 @@ export function AnalyticsClient() {
                 </Group>
             </Group>
             <Text fz="xs" c="dimmed" mb="md">
-                Las métricas excluyen los bots reconocidos y las salidas a tiendas sin origen. Los registros de scrapers están {showScrapers ? 'visibles por separado' : 'ocultos'}.
+                {showScrapers
+                    ? 'Las solicitudes clasificadas como posible scraping están incluidas en las cifras de eventos y salidas; no equivalen a sesiones humanas.'
+                    : 'Filtro activo: solicitudes clasificadas como posible scraping excluidas de las cifras de analítica.'}
             </Text>
 
-            {showScrapers && <ScraperTrafficPanel days={Number(days)} />}
+            {showScrapers && current && (current.scraper_details_missing > 0 || (previous?.scraper_details_missing ?? 0) > 0) && (
+                <Alert color="blue" mb="lg">
+                    Se incluyen los totales históricos disponibles, pero parte del detalle por juego, tienda y tipo de salida ya no se conserva.
+                </Alert>
+            )}
 
             {error && <Alert color="danger" mb="lg">{error}</Alert>}
 
@@ -279,7 +287,13 @@ export function AnalyticsClient() {
 
             {reports && current && previous && (
                 <Stack gap="lg">
-                    <SimpleGrid cols={{ base: 2, sm: 3, lg: 6 }} spacing="md">
+                    <SimpleGrid cols={{ base: 2, sm: 3, lg: 4 }} spacing="md">
+                        <Kpi
+                            label="Solicitudes registradas"
+                            value={(current.events ?? 0).toLocaleString('es-CL')}
+                            delta={change(current.events ?? 0, previous.events ?? 0)}
+                            hint={showScrapers ? `${(current.included_scraper_events ?? 0).toLocaleString('es-CL')} de posible scraping incluidas` : 'Sin solicitudes clasificadas como scraping'}
+                        />
                         <Kpi
                             label="Sesiones"
                             value={current.sessions.toLocaleString('es-CL')}
@@ -302,12 +316,13 @@ export function AnalyticsClient() {
                             label="Clics a tienda"
                             value={current.offer_clicks.toLocaleString('es-CL')}
                             delta={change(current.offer_clicks, previous.offer_clicks)}
-                            hint="La conversión real de PIO"
+                            hint={showScrapers ? 'Incluye salidas clasificadas de ofertas' : 'La conversión real de PIO'}
                         />
                         <Kpi
                             label="Ficha → tienda"
                             value={`${current.view_to_offer_rate}%`}
                             delta={change(current.view_to_offer_rate, previous.view_to_offer_rate)}
+                            hint={showScrapers ? 'Tasa bruta, no conversión humana' : undefined}
                         />
                         <Kpi
                             label="Duración media"
@@ -319,7 +334,7 @@ export function AnalyticsClient() {
 
                     <Panel
                         title="Audiencia"
-                        subtitle="Sesiones por día: navegadores distintos, no personas. «Identificados», «nuevos» y «recurrentes» solo cuentan a quien aceptó la cookie — sin ella no se puede saber si alguien vuelve."
+                        subtitle="Sesiones y solicitudes registradas por día. Los eventos automatizados no se convierten en sesiones humanas. «Identificados», «nuevos» y «recurrentes» solo cuentan a quien aceptó la cookie."
                     >
                         <VisitorsChart series={reports.traffic.series} />
                     </Panel>
@@ -334,7 +349,7 @@ export function AnalyticsClient() {
                     <SimpleGrid cols={{ base: 1, lg: 2 }} spacing="lg">
                         <Panel
                             title="Embudo hacia la tienda"
-                            subtitle="Clic en la tarjeta → ficha del juego → clic a la tienda."
+                            subtitle={showScrapers ? 'Clic en la tarjeta → ficha del juego → clic a la tienda, incluyendo solicitudes de ofertas clasificadas como scraping.' : 'Clic en la tarjeta → ficha del juego → clic a la tienda.'}
                         >
                             <FunnelChart series={reports.funnel.series} />
                         </Panel>
@@ -355,7 +370,7 @@ export function AnalyticsClient() {
                                                 <Table.Th>Juego</Table.Th>
                                                 <Table.Th ta="right">Fichas</Table.Th>
                                                 <Table.Th ta="right">A tienda</Table.Th>
-                                                <Table.Th ta="right">Conversión</Table.Th>
+                                                <Table.Th ta="right">{showScrapers ? 'Tasa bruta' : 'Conversión'}</Table.Th>
                                             </Table.Tr>
                                         </Table.Thead>
                                         <Table.Tbody>
