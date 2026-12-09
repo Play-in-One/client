@@ -94,7 +94,7 @@ const locationsOf = (url: string) =>
 
 const REGIONS = 16;
 
-test('con las internacionales apagadas la galería pide solo nacionales y regiones', async ({ page }) => {
+test('con las internacionales apagadas la galería pide nacionales, digitales y regiones', async ({ page }) => {
     await page.goto('/');
     await openMenu(page);
     await toggleInternational(page);
@@ -103,7 +103,7 @@ test('con las internacionales apagadas la galería pide solo nacionales y region
     await page.goto('/search');
     const locations = locationsOf((await request).url());
     // `regions` = tiendas de cualquier región; no se listan las 16 una a una.
-    expect(locations).toEqual(['national', 'regions']);
+    expect(locations).toEqual(['national', 'digital', 'regions']);
 });
 
 
@@ -191,12 +191,13 @@ test('la galería no gasta una petición con el filtro equivocado', async ({ pag
 });
 
 
-/* ── Ubicación de la tienda: Nacional + región ────────────────────────────
-   Tres controles independientes —los botones Internacional y Nacional y
-   el mapa de regiones—. Una oferta se ve si su tienda pasa el control de SU
+/* ── Ubicación de la tienda: Nacional, Digital + región ───────────────────
+   Cuatro controles independientes —los botones Internacional, Nacional y
+   Digital y el mapa de regiones—. Una oferta se ve si su tienda pasa el control de SU
    categoría; con una región elegida solo quedan las tiendas de esa región. */
 
 const nationalButton = (page: Page) => page.getByRole('button', { name: 'Tiendas nacionales' });
+const digitalStoresButton = (page: Page) => page.getByRole('button', { name: 'Tiendas digitales', exact: true });
 const regionToggle = (page: Page) => page.getByRole('button', { name: /^Región/ });
 
 /** Abre el desplegable del mapa dentro del menú de preferencias. */
@@ -249,6 +250,23 @@ test('apagar Nacional deja la lista blanca sin «national» y sobrevive a una re
     await expect(nationalButton(page)).toHaveAttribute('aria-pressed', 'false');
 });
 
+test('apagar Digital deja la lista blanca sin «digital» y sobrevive a una recarga', async ({ page }) => {
+    await page.goto('/');
+    await openMenu(page);
+    await expect(digitalStoresButton(page)).toHaveAttribute('aria-pressed', 'true');
+    await digitalStoresButton(page).click();
+    await expect(digitalStoresButton(page)).toHaveAttribute('aria-pressed', 'false');
+    expect((await prefsCookie(page)).digitalStores).toBe(false);
+
+    const request = page.waitForRequest((r) => r.url().includes('/games/') && r.url().includes('seller_locations='));
+    await page.goto('/search');
+    expect(locationsOf((await request).url())).toEqual(['international', 'national', 'regions']);
+
+    await page.reload();
+    await openMenu(page);
+    await expect(digitalStoresButton(page)).toHaveAttribute('aria-pressed', 'false');
+});
+
 test('el mapa dibuja las 16 regiones, completas y dentro del menú', async ({ page }) => {
     await page.goto('/');
     await openRegionPanel(page);
@@ -278,11 +296,11 @@ test('elegir una región en el mapa filtra la galería y se puede quitar', async
     await expect(regionToggle(page)).toContainText('Biobío');
     expect((await prefsCookie(page)).region).toBe('CL-BI');
 
-    // Nacional e internacional siguen activos: la región solo acota las tiendas
-    // físicas, así que la lista blanca es exactamente estas tres.
+    // Nacional, internacional y digital siguen activos: la región solo acota las
+    // tiendas físicas, así que la lista blanca es exactamente estas cuatro.
     const request = page.waitForRequest((r) => r.url().includes('/games/') && r.url().includes('seller_locations='));
     await page.goto('/search');
-    expect(locationsOf((await request).url()).sort()).toEqual(['CL-BI', 'international', 'national']);
+    expect(locationsOf((await request).url()).sort()).toEqual(['CL-BI', 'digital', 'international', 'national']);
 
     await openRegionPanel(page);
     await page.getByRole('button', { name: 'Quitar región' }).click();
@@ -420,8 +438,10 @@ test('con una región elegida la ficha solo deja esa región, las nacionales y l
     await expect(tabla.getByText(SEEDED.regionalSeller)).toHaveCount(0);
     await expect(tabla.getByText(SEEDED.nationalSeller).first()).toBeVisible();
 
-    // Y con Nacional e Internacional apagadas queda solo la región.
-    await context.addCookies([withPrefs({ region: SEEDED.regionalSellerRegion, national: false, international: false })]);
+    // Y con Nacional, Internacional y Digital apagadas queda solo la región.
+    await context.addCookies([withPrefs({
+        region: SEEDED.regionalSellerRegion, national: false, international: false, digitalStores: false,
+    })]);
     await page.goto(gamePath);
     await expect(tabla.getByText(SEEDED.regionalSeller).first()).toBeVisible();
     await expect(tabla.getByText(SEEDED.nationalSeller)).toHaveCount(0);
@@ -454,7 +474,7 @@ test('sin filtros el historial diferido pide solo la serie visible publicada', a
 test('con una región elegida el historial se calcula solo con las tiendas visibles', async ({ page, context }) => {
     // Solo la tienda regional del Biobío: su oferta (24.990) es la única que cuenta.
     await context.addCookies([withPrefs({
-        region: SEEDED.regionalSellerRegion, national: false, international: false,
+        region: SEEDED.regionalSellerRegion, national: false, international: false, digitalStores: false,
     })]);
     const gamePath = await seededGamePath(page);
     const response = historyResponse(page, SEEDED.regionalSellerRegion);
@@ -470,7 +490,7 @@ test('con una región elegida el historial se calcula solo con las tiendas visib
 
 test('con las nacionales apagadas el historial excluye a las nacionales y cambia de serie', async ({ page, context }) => {
     await context.addCookies([withPrefs({ national: false })]);
-    const response = historyResponse(page, 'international,regions');
+    const response = historyResponse(page, 'international,digital,regions');
     await page.goto(await seededGamePath(page));
     const body = await response;
     expect(body.ok()).toBe(true);

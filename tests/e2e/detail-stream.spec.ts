@@ -22,7 +22,7 @@ for (const prefs of [undefined, { format: 'physical', condition: 'new', internat
             }).observe({ type: 'layout-shift', buffered: true });
         });
         await request.post(`${fixture}/__fixture/error`, { data: 'false' });
-        const params = prefs ? '?condition=new&seller_locations=national,regions' : '';
+        const params = prefs ? '?condition=new&seller_locations=national,digital,regions' : '';
         const preview = await (await request.get(`${api}/games/18379/preview/${params}`)).json();
         if (prefs) await page.context().addCookies([{ name: 'pio_prefs', value: encodeURIComponent(JSON.stringify(prefs)), url: test.info().project.use.baseURL as string }]);
         const started = Date.now();

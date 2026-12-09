@@ -38,7 +38,7 @@ export function platformLongName(platform: Platform): string {
     return platform.long_name || platform.display_name;
 }
 
-export type SellerLocation = 'international' | 'national' | RegionCode;
+export type SellerLocation = 'international' | 'national' | 'digital' | RegionCode;
 
 export interface Seller {
     id: number;
@@ -50,7 +50,8 @@ export interface Seller {
     addresses?: SellerAddress[]; // only present on the store detail response
     game_count?: number;
     /** Dónde está la tienda física: `international` (importación), `national`
-     *  (opera en muchas regiones) o el código de una región (`CL-BI`). Solo
+     *  (opera en muchas regiones), `digital` (sin tienda física: vende
+     *  descargas) o el código de una región (`CL-BI`). Solo
      *  informativo y para filtrar: no decide si se cobra envío, eso lo dice
      *  shipping_cost. */
     location: SellerLocation;

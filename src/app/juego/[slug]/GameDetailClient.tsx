@@ -294,7 +294,9 @@ export default function GameDetailClient({
     summarySlot?: ReactNode;
 }) {
     const initialGame = useMemo(() => unpackGame(initialPayload), [initialPayload]);
-    const { condition, format, digital, includeInternational, includeNational, region, ready } = useApp();
+    const {
+        condition, format, digital, includeInternational, includeNational, includeDigitalStores, region, ready,
+    } = useApp();
     const { isAdmin } = useAdmin();
     const router = useRouter();
     const [deletedProductIds, setDeletedProductIds] = useState<number[]>([]);
@@ -340,7 +342,10 @@ export default function GameDetailClient({
        nada que corregir después. Sin esto, las ofertas importadas asomaban un
        instante en cada carga. */
     const effectivePrefs: Prefs = ready
-        ? { condition, format, digital, international: includeInternational, national: includeNational, region }
+        ? {
+            condition, format, digital, international: includeInternational, national: includeNational,
+            digitalStores: includeDigitalStores, region,
+        }
         : initialPrefs;
 
     /* El Select local es de valor único y no puede expresar "físico = nuevo o

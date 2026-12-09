@@ -81,7 +81,10 @@ function resolveForFilters(
 }
 
 export default function SavedClient() {
-    const { savedGames, removeSaved, condition, format, digital, includeInternational, includeNational, region } = useApp();
+    const {
+        savedGames, removeSaved, condition, format, digital,
+        includeInternational, includeNational, includeDigitalStores, region,
+    } = useApp();
     const [games, setGames] = useState<Game[]>([]);
     const [loading, setLoading] = useState(true);
     const [platformFilter, setPlatformFilter] = useState<string[]>([]);
@@ -131,6 +134,7 @@ export default function SavedClient() {
             digital,
             international: includeInternational,
             national: includeNational,
+            digitalStores: includeDigitalStores,
             region,
         }))
         .sort((a, b) => (a.developer || '').localeCompare(b.developer || ''));

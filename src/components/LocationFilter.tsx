@@ -33,16 +33,18 @@ const keepKeysInside = (e: KeyboardEvent) => {
     if (e.key !== 'Escape') e.stopPropagation();
 };
 
-/** Filtros de UBICACIÓN de la tienda: los botones de internacionales y
- *  nacionales y el mapa de regiones.
+/** Filtros de UBICACIÓN de la tienda: los botones de internacionales,
+ *  nacionales y digitales y el mapa de regiones.
  *
- *  Son tres controles independientes (internacional, nacional, región) y una
+ *  Son cuatro controles independientes (internacional, nacional, digital,
+ *  región) y una
  *  oferta se ve si su tienda pasa el de SU categoría; ver `isSellerVisible`.
  *  Con una región elegida solo se ven las tiendas físicas de esa región. */
 export default function LocationFilter({ size = 'xs' }: { size?: 'xs' | 'sm' }) {
     const {
         includeInternational, setIncludeInternational,
         includeNational, setIncludeNational,
+        includeDigitalStores, setIncludeDigitalStores,
         region, setRegion,
     } = useApp();
     const [regionOpen, setRegionOpen] = useState(false);
@@ -53,8 +55,8 @@ export default function LocationFilter({ size = 'xs' }: { size?: 'xs' | 'sm' }) 
 
     return (
         <Stack gap="sm">
-            {/* Internacionales arriba y nacionales debajo, con el mismo aspecto: son
-                el mismo tipo de control (incluir o no una categoría de tiendas). */}
+            {/* Internacionales, nacionales y digitales con el mismo aspecto: son el
+                mismo tipo de control (incluir o no una categoría de tiendas). */}
             <Stack gap="2xs">
                 <Group gap="2xs" wrap="nowrap">
                     <Button
@@ -93,6 +95,25 @@ export default function LocationFilter({ size = 'xs' }: { size?: 'xs' | 'sm' }) 
                         plataforma.
                     </InfoHint>
                 </Group>
+                <Group gap="2xs" wrap="nowrap">
+                    <Button
+                        size={size}
+                        radius="xl"
+                        color="primaryRed"
+                        variant={includeDigitalStores ? 'filled' : 'light'}
+                        aria-pressed={includeDigitalStores}
+                        onClick={() => setIncludeDigitalStores(!includeDigitalStores)}
+                        leftSection={includeDigitalStores ? <IconCheck size={14} stroke={3} /> : undefined}
+                        style={{ flex: 1 }}
+                    >
+                        Tiendas digitales
+                    </Button>
+                    <InfoHint label="¿Qué son las tiendas digitales?" position="bottom-end">
+                        Tiendas sin local, que venden descargas: Steam, PlayStation Store,
+                        Nintendo eShop y similares. Al apagarlas, sus ofertas dejan de contar
+                        en toda la plataforma.
+                    </InfoHint>
+                </Group>
             </Stack>
 
             <div>
@@ -110,7 +131,7 @@ export default function LocationFilter({ size = 'xs' }: { size?: 'xs' | 'sm' }) 
                         </UnstyledButton>
                         <InfoHint label="¿Qué hace la región?">
                             Con una región elegida solo ves las tiendas físicas de esa región.
-                            Las nacionales e internacionales se controlan aparte.
+                            Las nacionales, internacionales y digitales se controlan aparte.
                         </InfoHint>
                     </Group>
                     <UnstyledButton

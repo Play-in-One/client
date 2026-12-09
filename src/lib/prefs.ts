@@ -49,6 +49,9 @@ export interface Prefs {
     international: boolean;
     /** `false` esconde las tiendas «nacionales» (las que operan en varias regiones). */
     national: boolean;
+    /** `false` esconde las tiendas digitales (sin tienda física: Steam, PlayStation
+     *  Store…). No confundir con `digital`, que filtra el FORMATO de la oferta. */
+    digitalStores: boolean;
     /** Región elegida en el mapa: solo se ven las tiendas físicas de esa región.
      *  `null` = tiendas de todas las regiones. Es independiente de `national` y
      *  de `international`, que tienen su propio control. */
@@ -64,6 +67,7 @@ export const DEFAULT_PREFS: Prefs = {
     digital: 'all',
     international: true,
     national: true,
+    digitalStores: true,
     region: null,
 };
 
@@ -94,6 +98,12 @@ export function parsePrefs(raw: string | null | undefined): Prefs {
             // campos: caen en el default, que es como se comportaban antes.
             national:
                 typeof parsed.national === 'boolean' ? parsed.national : DEFAULT_PREFS.national,
+            // Antes de este campo las digitales eran internacionales y se veían
+            // con ellas; el default (visibles) es lo menos sorprendente.
+            digitalStores:
+                typeof parsed.digitalStores === 'boolean'
+                    ? parsed.digitalStores
+                    : DEFAULT_PREFS.digitalStores,
             // Una región inventada no se propaga: el backend respondería 400.
             region: isRegionCode(parsed.region) ? parsed.region : DEFAULT_PREFS.region,
         };
@@ -110,6 +120,7 @@ export function isDefaultPrefs(prefs: Prefs): boolean {
         prefs.digital === DEFAULT_PREFS.digital &&
         prefs.international === DEFAULT_PREFS.international &&
         prefs.national === DEFAULT_PREFS.national &&
+        prefs.digitalStores === DEFAULT_PREFS.digitalStores &&
         prefs.region === DEFAULT_PREFS.region
     );
 }
@@ -156,12 +167,14 @@ export function allowedConditionsFor(
 }
 
 /* Ubicación de la tienda: `Seller.location` vale `international`, `national`
- * (opera en muchas regiones) o el código de una región (`CL-BI`). Son TRES
- * controles independientes —switch internacional, botón nacional y mapa—, y
- * una oferta se ve si su tienda pasa el control de SU categoría:
+ * (opera en muchas regiones), `digital` (sin tienda física) o el código de una
+ * región (`CL-BI`). Son CUATRO controles independientes —botones internacional,
+ * nacional y digital, y el mapa—, y una oferta se ve si su tienda pasa el
+ * control de SU categoría:
  *
  *   international → prefs.international
  *   national      → prefs.national
+ *   digital       → prefs.digitalStores
  *   CL-XX         → no hay región elegida, o es esa
  *
  * La regla vive aquí y en `games/locations.py` del backend; las dos tienen que
@@ -185,25 +198,32 @@ export function isSellerVisible(seller: SellerLocationInfo, prefs: Prefs): boole
     const location = sellerLocationOf(seller);
     if (location === 'international') return prefs.international;
     if (location === 'national') return prefs.national;
+    if (location === 'digital') return prefs.digitalStores;
     return prefs.region === null || prefs.region === location;
 }
 
 /** El valor de `?seller_locations=` que le toca a la API (lista blanca: `international`,
- *  `national` y `regions` —todas las regiones— o una sola `CL-XX`), o
+ *  `national`, `digital` y `regions` —todas las regiones— o una sola `CL-XX`), o
  *  undefined cuando no hay que acotar nada: así el estado por defecto sigue
- *  usando las mismas URLs y claves de caché que antes. */
+ *  usando las mismas URLs y claves de caché que antes. Sale en el orden del
+ *  token canónico del backend, que es el que comparan `historySourceFor` y las
+ *  claves de caché precalentadas. */
 export function sellerLocationsFor(prefs: Prefs): string | undefined {
-    if (prefs.international && prefs.national && prefs.region === null) return undefined;
+    if (prefs.international && prefs.national && prefs.digitalStores && prefs.region === null) {
+        return undefined;
+    }
     const allowed: string[] = [];
     if (prefs.international) allowed.push('international');
     if (prefs.national) allowed.push('national');
+    if (prefs.digitalStores) allowed.push('digital');
     allowed.push(prefs.region ?? 'regions');
     return allowed.join(',');
 }
 
 /** De dónde sale la serie del historial de precio bajo el filtro de ubicación.
  *
- *  El backend guarda dos series: la de todas las tiendas y la «sin importadoras».
+ *  El backend guarda dos series: la de todas las tiendas y la de «tiendas en
+ *  Chile» (sin internacionales ni digitales).
  *  Esas dos se usan cuando coinciden exacto con lo que se ve; cualquier otra
  *  combinación (región elegida, nacionales apagadas…) se pide ya calculada. */
 export function historySourceFor(

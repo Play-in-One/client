@@ -24,9 +24,10 @@ test('region catalogue has the 16 regions with ISO codes, Ñuble as CL-NB', () =
 });
 
 test('default prefs show every location and are default', () => {
-    expect(DEFAULT_PREFS).toMatchObject({ international: true, national: true, region: null });
+    expect(DEFAULT_PREFS).toMatchObject({ international: true, national: true, digitalStores: true, region: null });
     expect(isDefaultPrefs(DEFAULT_PREFS)).toBe(true);
     expect(isDefaultPrefs(prefs({ national: false }))).toBe(false);
+    expect(isDefaultPrefs(prefs({ digitalStores: false }))).toBe(false);
     expect(isDefaultPrefs(prefs({ region: 'CL-BI' }))).toBe(false);
 });
 
@@ -36,6 +37,10 @@ test('parsePrefs keeps a pre-region cookie working and rejects junk', () => {
         .toEqual(prefs({ condition: 'new', international: false }));
     expect(parsePrefs(JSON.stringify({ national: false, region: 'CL-VS' })))
         .toEqual(prefs({ national: false, region: 'CL-VS' }));
+    // Anterior a las tiendas digitales: se siguen viendo, como antes (eran internacionales).
+    expect(parsePrefs(JSON.stringify({ international: false })).digitalStores).toBe(true);
+    expect(parsePrefs(JSON.stringify({ digitalStores: false }))).toEqual(prefs({ digitalStores: false }));
+    expect(parsePrefs(JSON.stringify({ digitalStores: 'no' })).digitalStores).toBe(true);
     // Región inventada o de otro tipo → null (sin filtro), nunca un valor que el backend rechace.
     expect(parsePrefs(JSON.stringify({ region: 'CL-ZZ' })).region).toBeNull();
     expect(parsePrefs(JSON.stringify({ region: 7, national: 'no' }))).toEqual(DEFAULT_PREFS);
@@ -48,12 +53,15 @@ test('sellerLocationsFor is undefined when nothing is restricted', () => {
 });
 
 test('sellerLocationsFor builds the allow-list the API expects', () => {
-    expect(sellerLocationsFor(prefs({ international: false }))).toBe('national,regions');
-    expect(sellerLocationsFor(prefs({ national: false }))).toBe('international,regions');
-    expect(sellerLocationsFor(prefs({ international: false, national: false }))).toBe('regions');
-    expect(sellerLocationsFor(prefs({ region: 'CL-BI' }))).toBe('international,national,CL-BI');
-    expect(sellerLocationsFor(prefs({ region: 'CL-BI', national: false }))).toBe('international,CL-BI');
-    expect(sellerLocationsFor(prefs({ region: 'CL-BI', international: false, national: false }))).toBe('CL-BI');
+    // Mismo orden que el token canónico del backend (`canonical_seller_locations`).
+    expect(sellerLocationsFor(prefs({ international: false }))).toBe('national,digital,regions');
+    expect(sellerLocationsFor(prefs({ digitalStores: false }))).toBe('international,national,regions');
+    expect(sellerLocationsFor(prefs({ international: false, digitalStores: false }))).toBe('national,regions');
+    expect(sellerLocationsFor(prefs({ national: false }))).toBe('international,digital,regions');
+    expect(sellerLocationsFor(prefs({ international: false, national: false, digitalStores: false }))).toBe('regions');
+    expect(sellerLocationsFor(prefs({ region: 'CL-BI' }))).toBe('international,national,digital,CL-BI');
+    expect(sellerLocationsFor(prefs({ region: 'CL-BI', national: false }))).toBe('international,digital,CL-BI');
+    expect(sellerLocationsFor(prefs({ region: 'CL-BI', international: false, national: false, digitalStores: false }))).toBe('CL-BI');
 });
 
 test('isSellerVisible: each category answers to its own control', () => {
@@ -67,6 +75,12 @@ test('isSellerVisible: each category answers to its own control', () => {
     expect(isSellerVisible(seller('national'), prefs({ national: false }))).toBe(false);
     expect(isSellerVisible(seller('international'), prefs({ national: false }))).toBe(true);
     expect(isSellerVisible(seller('CL-BI'), prefs({ national: false }))).toBe(true);
+
+    expect(isSellerVisible(seller('digital'), DEFAULT_PREFS)).toBe(true);
+    expect(isSellerVisible(seller('digital'), prefs({ digitalStores: false }))).toBe(false);
+    expect(isSellerVisible(seller('digital'), prefs({ international: false }))).toBe(true);
+    expect(isSellerVisible(seller('international'), prefs({ digitalStores: false }))).toBe(true);
+    expect(isSellerVisible(seller('digital'), prefs({ region: 'CL-BI' }))).toBe(true);
 });
 
 test('isSellerVisible: a chosen region keeps only that region, not national or other regions', () => {
@@ -85,17 +99,19 @@ test('isSellerVisible falls back to is_international for an old backend without 
 });
 
 test('isSellerVisible is exactly the client twin of sellerLocationsFor', () => {
-    const locations = ['international', 'national', ...REGION_CODES];
+    const locations = ['international', 'national', 'digital', ...REGION_CODES];
     for (const international of [true, false]) {
         for (const national of [true, false]) {
-            for (const region of [null, 'CL-RM', 'CL-MA'] as const) {
-                const p = prefs({ international, national, region });
-                const param = sellerLocationsFor(p);
-                // Igual que `allowed_locations` del backend: `regions` son las 16.
-                const tokens = param ? param.split(',').flatMap((t): string[] => (t === 'regions' ? [...REGION_CODES] : [t])) : locations;
-                const allowed = new Set<string>(tokens);
-                for (const loc of locations) {
-                    expect(isSellerVisible(seller(loc), p), `${loc} @ ${JSON.stringify(p)}`).toBe(allowed.has(loc));
+            for (const digitalStores of [true, false]) {
+                for (const region of [null, 'CL-RM', 'CL-MA'] as const) {
+                    const p = prefs({ international, national, digitalStores, region });
+                    const param = sellerLocationsFor(p);
+                    // Igual que `allowed_locations` del backend: `regions` son las 16.
+                    const tokens = param ? param.split(',').flatMap((t): string[] => (t === 'regions' ? [...REGION_CODES] : [t])) : locations;
+                    const allowed = new Set<string>(tokens);
+                    for (const loc of locations) {
+                        expect(isSellerVisible(seller(loc), p), `${loc} @ ${JSON.stringify(p)}`).toBe(allowed.has(loc));
+                    }
                 }
             }
         }
@@ -105,13 +121,16 @@ test('isSellerVisible is exactly the client twin of sellerLocationsFor', () => {
 test('historySourceFor: usa las series guardadas cuando coinciden y pide la exacta en el resto', () => {
     // Sin filtro: la serie de todas las tiendas.
     expect(historySourceFor(sellerLocationsFor(DEFAULT_PREFS), false)).toBe('all');
-    // Solo sin internacionales: la guardada «sin importadoras», o la agregada si el
-    // juego no tiene ofertas importadas (el backend no la emite porque sería igual).
-    const noInternational = sellerLocationsFor(prefs({ international: false }));
-    expect(historySourceFor(noInternational, true)).toBe('national');
-    expect(historySourceFor(noInternational, false)).toBe('all');
+    // Sin internacionales ni digitales: la guardada «tiendas en Chile», o la agregada
+    // si el juego no tiene ofertas de fuera (el backend no la emite porque sería igual).
+    const inChile = sellerLocationsFor(prefs({ international: false, digitalStores: false }));
+    expect(historySourceFor(inChile, true)).toBe('national');
+    expect(historySourceFor(inChile, false)).toBe('all');
     // Cualquier otra combinación no tiene serie guardada: se calcula en el servidor.
-    for (const over of [{ national: false }, { region: 'CL-BI' as const }, { international: false, national: false }]) {
+    for (const over of [
+        { international: false }, { digitalStores: false }, { national: false },
+        { region: 'CL-BI' as const }, { international: false, national: false },
+    ]) {
         expect(historySourceFor(sellerLocationsFor(prefs(over)), true)).toBe('remote');
     }
 });

@@ -489,9 +489,9 @@ test.describe('enlaces hacia /ofertas', () => {
         await page.getByRole('button', { name: 'Solo esenciales' }).click({ timeout: 1000 }).catch(() => {});
         await page.getByRole('button', { name: 'Preferencias' }).click();
         await checkUpdate('used', null, () => page.getByRole('radiogroup', { name: 'Estado del juego' }).getByText('Usados', { exact: true }).click());
-        await checkUpdate('used', 'national,regions', () => page.getByRole('button', { name: 'Tiendas internacionales', exact: true }).click());
+        await checkUpdate('used', 'national,digital,regions', () => page.getByRole('button', { name: 'Tiendas internacionales', exact: true }).click());
         await page.keyboard.press('Escape');
-        await checkUpdate('digital', 'national,regions', () => page.getByRole('radiogroup', { name: 'Formato' }).first().getByText('Digital', { exact: true }).click());
+        await checkUpdate('digital', 'national,digital,regions', () => page.getByRole('radiogroup', { name: 'Formato' }).first().getByText('Digital', { exact: true }).click());
     });
 
     test('Ofertas de hoy ignora respuestas antiguas y restaura los datos al quitar filtros', async ({ page, request }) => {
@@ -550,7 +550,7 @@ test.describe('enlaces hacia /ofertas', () => {
         await expect(section.locator('[data-deal-card]')).toHaveCount(0);
         expect(calls).toHaveLength(1);
         expect(calls[0].searchParams.get('condition')).toBe('digital');
-        expect(calls[0].searchParams.get('seller_locations')).toBe('national,regions');
+        expect(calls[0].searchParams.get('seller_locations')).toBe('national,digital,regions');
     });
 
     test('el Navbar de escritorio enlaza Ofertas', async ({ page }) => {
